@@ -278,7 +278,8 @@ chase:0.3,chaseVis:0.3,chaseX:0,sinceHit:0,hitCool:0,surge:0,fall:0,shake:0,
 pw:{ima:0,escudo:0,turbo:0,pulo2:0},bat:null,
 obs:[],pick:[],scen:[],forced:[],spawnIn:6,scenIn:1,safeLane:1,
 nextEvent:8,weather:'',weatherT:0,rainA:0,fogA:0,nightA:0,snowA:0,cityW:1,mountW:0,biome:0,
-banner:'',bannerT:0,bannerD:1,bq:[],lastEvent:'',smokeT:0,newBest:false,score:0,achT:0};
+banner:'',bannerT:0,bannerD:1,bq:[],lastEvent:'',smokeT:0,newBest:false,score:0,achT:0,
+combo:0,comboT:0,bonus:0,inv:0,fury:0,nextFury:500,throwT:0,furyHit:false};
 palSet(0);
 for(var z=1.2;z<ZFAR;z+=rand(0.5,0.9))addScenery(z);
 }
@@ -347,7 +348,8 @@ G.safeLane=bestL;
 sp.forEach(function(s){var lat=0;s.lanes.forEach(function(l){lat+=l-1;});addObs(s.kind,lat/s.lanes.length);});
 G.spawnIn=gap;
 var mid=ZFAR+gap*0.5,sl=G.safeLane-1;
-if(f==='energetico')addPick('energetico',sl,mid);
+if(!f&&Math.random()<0.08)addPick('caixa',sl,mid);
+else if(f==='energetico')addPick('energetico',sl,mid);
 else if(f==='poder'||Math.random()<0.1)addPick(pick(POWS),sl,mid);
 else if(Math.random()<0.05)addPick('energetico',sl,mid);
 else if(Math.random()<0.5)for(j=-1.5;j<=1.5;j+=1)addPick('moeda',sl,mid+j*0.7);
@@ -381,7 +383,7 @@ banner('Vai! Corre!',1.4);
 function toMenu(){newGame();state='menu';}
 function gameOver(){
 state='over';overT=0;
-G.score=Math.floor(G.dist)+G.coins*10;
+G.score=Math.floor(G.dist)+G.coins*10+G.bonus;
 SV.st.runs++;
 if(G.dist>SV.st.maxDist)SV.st.maxDist=Math.floor(G.dist);
 if(G.score>SV.best[SV.mode]){SV.best[SV.mode]=G.score;G.newBest=true;}
@@ -404,11 +406,26 @@ particles.push({x:x,y:y,vx:rand(-12,12),vy:rand(-30,-10),life:0.7,max:0.7,size:r
 }
 
 /* ===== ações do jogador ===== */
-function moveLeft(){if(state==='play'&&G.lane>0)G.lane--;}
-function moveRight(){if(state==='play'&&G.lane<2)G.lane++;}
+/* quase bateu: reagiu no último instante */
+function nearMiss(tipo){
+G.obs.forEach(function(o){
+if(o.hit||o.near||o.zr||G.pw.turbo>0)return;
+if(o.z<1.15||o.z>1+G.vs*0.35||Math.abs(G.lane-1-o.lat)>=o.halfW+0.2)return;
+if(tipo==='lado'||(tipo==='pulo'&&o.low)||(tipo==='baixo'&&o.high))o.near=true;
+});
+}
+function move(d){
+if(state!=='play')return;
+if(G.inv>0)d=-d;
+var n=clamp(G.lane+d,0,2);
+if(n!==G.lane){nearMiss('lado');G.lane=n;}
+}
+function moveLeft(){move(-1);}
+function moveRight(){move(1);}
 function jump(){
 if(state!=='play')return;
 if(G.slideT>0)G.slideT=0;
+if(!G.air)nearMiss('pulo');
 if(!G.air){G.air=true;G.dj=false;G.jumpV=430;SV.st.jumps++;prog('jumps',1);sfx('jump');}
 else if(G.pw.pulo2>0&&!G.dj){
 G.dj=true;G.jumpV=400;SV.st.jumps++;prog('jumps',1);sfx('jump2');
@@ -417,6 +434,7 @@ burst(CX+G.px*LANE_W,PLAYER_Y-G.jumpY,8,'#a5d6a7',90);
 }
 function slide(){
 if(state!=='play')return;
+nearMiss('baixo');
 if(G.air)G.jumpV=Math.min(G.jumpV,-650);
 if(G.slideT<=0){SV.st.slides++;prog('slides',1);sfx('slide');}
 G.slideT=0.6;
@@ -570,13 +588,27 @@ if(G.jumpY<=0&&G.jumpV<0){G.jumpY=0;G.jumpV=0;G.air=false;G.dj=false;}
 }
 G.spawnIn-=G.vs*dt;
 if(G.spawnIn<=0)spawnPattern();
-G.nextEvent-=dt;
+if(G.inv>0)G.inv-=dt;
+if(G.comboT>0){G.comboT-=dt;if(G.comboT<=0)G.combo=0;}
+if(G.fury>0){
+G.fury-=dt;G.spawnIn=3;G.throwT-=dt;G.surge=0.2;
+if(G.throwT<=0&&G.fury>1.5&&!G.bat){G.bat={t:0,lane:G.lane,kind:pick(['bastao','barril','caixote'])};G.throwT=1.5;sfx('bat');}
+if(G.fury<=0){
+var premio=G.furyHit?30:60;
+G.coins+=premio;SV.wallet+=premio;SV.st.coins+=premio;prog('coins',premio);
+G.nextFury=G.dist+600;banner('🏆 Sobreviveu à fúria! +'+premio+' moedas',2.8);sfx('power');
+}
+}else if(G.dist>=G.nextFury){
+G.fury=14;G.throwT=3;G.furyHit=false;
+banner('😡 FÚRIA DO GORDÃO! Desvie ou pule',2.8);sfx('event');vib([80,50,80]);
+}
+if(G.fury<=0)G.nextEvent-=dt;
 if(G.nextEvent<=0){startEvent();G.nextEvent=rand(11,18)*M.ev;}
 if(M.night){G.weather='noite';G.weatherT=99;}
 if(G.weather){G.weatherT-=dt;if(G.weatherT<=0)G.weather='';}
 if(G.bat){
 G.bat.t+=dt;
-if(G.bat.t>=1.0){var bo=addObs('bastao',G.bat.lane-1);bo.z=0.62;bo.zr=4;sfx('bat');G.bat=null;}
+if(G.bat.t>=1.0){var bo=addObs(G.bat.kind||'bastao',G.bat.lane-1);bo.z=0.62;bo.zr=4;sfx('bat');G.bat=null;}
 }
 G.achT+=dt;
 if(G.achT>=1){G.achT=0;checkAch();}
@@ -585,6 +617,11 @@ for(i=G.obs.length-1;i>=0;i--){
 o=G.obs[i];
 o.z-=(o.zr?-o.zr:G.vs)*dt;o.lat+=o.vlat*dt;
 if(o.hit){o.fly+=dt;o.spin+=o.spinV*dt;}
+if(o.near&&!o.hit&&!o.paid&&o.z<0.8){
+o.paid=true;G.combo++;G.comboT=8;
+var pts=10*Math.min(G.combo,10);G.bonus+=pts;
+banner('😮 Quase! Combo x'+G.combo+'  +'+pts,1);sfx('coin');vib(20);
+}
 if(o.z<0.5||o.z>ZFAR+3){G.obs.splice(i,1);continue;}
 if(!o.hit&&(G.hitCool<=0||G.pw.turbo>0)&&Math.abs(o.z-1)<0.2&&Math.abs(G.px-o.lat)<o.halfW+0.2){
 var clear=o.low?G.jumpY>24:(o.high?G.slideT>0:false);
@@ -608,6 +645,7 @@ var x=CX+G.px*LANE_W,y=PLAYER_Y-30;
 if(G.pw.turbo>0){smashObs(o);burst(x,y,10,'#ffb74d',200);sfx('hit');vib(25);return;}
 if(G.pw.escudo>0){G.pw.escudo=0;smashObs(o);G.hitCool=0.8;G.shake=0.2;burst(x,y,18,'#81d4fa',200);sfx('shield');vib(40);banner('🛡️ O escudo quebrou!',1.6);return;}
 smashObs(o);
+G.combo=0;G.comboT=0;G.furyHit=true;
 G.chase=Math.min(1,G.chase+M.hit);G.hitCool=1.1;G.sinceHit=0;
 G.speed=Math.max(M.s0,G.speed*0.82);G.shake=0.35;
 burst(x,y,14,'#ffd54f',160);sfx('hit');vib([60,40,80]);
@@ -615,6 +653,13 @@ burst(x,y,14,'#ffd54f',160);sfx('hit');vib([60,40,80]);
 function collect(p){
 var x=CX+G.px*LANE_W,y=PLAYER_Y-30-G.jumpY;
 if(p.kind==='moeda'){G.coins++;SV.wallet++;SV.st.coins++;prog('coins',1);burst(x,y,6,'#ffe082',110);sfx('coin');}
+else if(p.kind==='caixa'){
+var r=Math.random();
+if(r<0.35){G.coins+=25;SV.wallet+=25;SV.st.coins+=25;prog('coins',25);banner('🎁 +25 moedas!',1.8);sfx('buy');}
+else if(r<0.7){var pw=pick(POWS);G.pw[pw]=PMAX[pw];SV.st.pow++;prog('pow',1);banner('🎁 '+PNAME[pw],1.8);sfx('power');}
+else{G.inv=5;banner('🤪 Zoeira! Controles invertidos',2.2);sfx('no');vib([40,40,40]);}
+burst(x,y,16,'#ce93d8',180);
+}
 else if(p.kind==='energetico'){
 G.chase=Math.max(0.15,G.chase-0.28);G.surge=0;G.fall=1.4;SV.st.energ++;prog('energ',1);
 banner('⚡ O gordão caiu da moto!',1.8);burst(x,y,16,'#81d4fa',180);sfx('power');vib(30);
@@ -839,6 +884,13 @@ poly([12,-28,16,-36,19,-28],'#7a4a1c');circle(20,-23,2.5,'#222222');circle(17,-2
 ctx.restore();
 }
 function drawPickup(p){
+if(p.kind==='caixa'){
+var k=1/p.z,cx=projX(p.lat,p.z),cy=projY(p.z)-30*k+Math.sin(T*4+p.ph)*3*k;
+ctx.save();ctx.globalAlpha=clamp((ZFAR+1-p.z)/2.5,0,1);ctx.translate(cx,cy);ctx.scale(k,k);
+fillRR(-17,-17,34,34,6,'#8e24aa');rect(-3,-17,6,34,'#ffd54f');rect(-17,-3,34,6,'#ffd54f');
+outlined('?',0,1,'bold 24px Arial','#ffffff','#4a0072',5);
+ctx.restore();return;
+}
 var z=p.z,sc=1/z,alpha=clamp((ZFAR+1-z)/2.5,0,1);
 if(alpha<=0.01)return;
 ctx.save();ctx.globalAlpha=alpha;ctx.translate(projX(p.lat,z),projY(z));ctx.scale(sc,sc);
@@ -1018,6 +1070,11 @@ var c=G.chase<0.5?'#4cd964':(G.chase<0.75?'#ffb300':'#ff3b30');
 if(G.chase>0.02)fillRR(bx,by,Math.max(12,bw*G.chase),bh,6,c);
 txt('PERIGO',bx+8,by+6,'bold 9px Arial','#ffffff','left');
 txt('🏍️',clamp(bx+bw*G.chase,bx+8,bx+bw-8),by+6,'14px Arial','#ffffff','center');
+var st=[];
+if(G.fury>0)st.push('😡 Fúria '+Math.ceil(G.fury)+'s');
+if(G.combo>0)st.push('🔥 Combo x'+G.combo);
+if(G.inv>0)st.push('🤪 Invertido '+Math.ceil(G.inv)+'s');
+if(st.length)outlined(st.join('   '),LW/2,158,'bold 16px Arial','#ffffff','#000000',4);
 var pwx=14;
 POWS.forEach(function(k){
 var t=G.pw[k];
@@ -1068,7 +1125,7 @@ outlined('CHABLAU!',LW/2,100,'bold 52px Arial','#ff5252','#3a0000',9);
 txt('O gordão te pegou!  ('+M.n+')',LW/2,150,'bold 18px Arial','#ffffff','center');
 fillRR(40,180,LW-80,200,16,'rgba(0,0,0,0.5)');
 txt('Distância: '+Math.floor(G.dist)+' m',LW/2,212,'bold 18px Arial','#ffffff','center');
-txt('Moedas: '+G.coins+'  (+'+(G.coins*10)+' pts)',LW/2,242,'bold 18px Arial','#ffe082','center');
+txt('Moedas: '+G.coins+'  (+'+(G.coins*10)+' pts)  Combo +'+G.bonus,LW/2,242,'bold 18px Arial','#ffe082','center');
 txt('Pontos: '+G.score,LW/2,284,'bold 28px Arial','#ffffff','center');
 txt(G.newBest?'🎉 NOVO RECORDE!':'🏆 Recorde: '+SV.best[SV.mode]+' pts',LW/2,324,'bold 17px Arial',G.newBest?'#ffeb3b':'#cfd8dc','center');
 txt('Carteira: 💰 '+SV.wallet,LW/2,356,'bold 15px Arial','#ffe082','center');
