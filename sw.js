@@ -1,5 +1,5 @@
 // Mude o número a CADA publicação que altere algum arquivo do jogo.
-var CACHE = 'chablau-v13';
+var CACHE = 'chablau-v14';
 var PREFIX = 'chablau-';
 var FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './css/style.css', './fonts/lilita.woff2', './fonts/LICENSE.txt', './js/main.js', './js/temporadas/gerenciador.js', './js/temporadas/festa-junina.js', './js/util.js', './js/dados.js', './js/estado.js', './js/salvamento.js', './js/audio.js', './js/efeitos.js', './js/progresso.js', './js/jogo.js', './js/desenho.js', './js/entrada.js'];
