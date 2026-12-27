@@ -606,20 +606,51 @@ txt('🏆 Recorde ('+MODEP[SV.mode].n+'): '+SV.best[SV.mode]+' pts',LW/2,573,'bo
 btn('back','VOLTAR',LW/2,612,200,40,'#546e7a','#37474f',18);
 }
 /* ===== corrida lisa: base para o novo design ===== */
+/* ===== corrida lisa: 4 temas de cores que se revezam ===== */
+var TEMAS_COR=[
+['#4c0000','#780401','#a50802','#d10b03'],
+['#000043','#110968','#21128c','#321bb1'],
+['#67b555','#58a748','#4a993b','#3b8b2d'],
+['#977d00','#b09410','#caaa21','#e3c131']
+];
+var METROS_POR_TEMA=150,METROS_DE_TRANSICAO=25;
+function misturar(a,b,p){
+var r='#';
+for(var i=1;i<7;i+=2){
+var x=parseInt(a.substr(i,2),16),y=parseInt(b.substr(i,2),16);
+r+=('0'+Math.round(x+(y-x)*p).toString(16)).slice(-2);
+}
+return r;
+}
+function coresAtuais(){
+var d=app.G.dist,n=Math.floor(d/METROS_POR_TEMA);
+var falta=(n+1)*METROS_POR_TEMA-d;
+var p=falta<METROS_DE_TRANSICAO?1-falta/METROS_DE_TRANSICAO:0;
+var a=TEMAS_COR[n%4],b=TEMAS_COR[(n+1)%4];
+return a.map(function(c,i){return misturar(c,b[i],p);});
+}
 function drawLiso(){
-rect(-20,-20,LW+40,HORIZON+20,'#bfe3ff');
-rect(-20,HORIZON,LW+40,LH-HORIZON+20,'#d9dde3');
-var z0=ZNEAR,z1=ZFAR,i,z;
-function faixa(a,b,za,zb,c){poly([projX(a,za),projY(za),projX(b,za),projY(za),projX(b,zb),projY(zb),projX(a,zb),projY(zb)],c);}
-faixa(-1.5,1.5,z0,z1,'#5b6270');
+var c=coresAtuais(),i,z;
+var ceu=ctx.createLinearGradient(0,0,0,HORIZON);
+ceu.addColorStop(0,c[0]);ceu.addColorStop(1,c[3]);
+rect(-20,-20,LW+40,HORIZON+20,ceu);
+rect(-20,HORIZON,LW+40,LH-HORIZON+20,c[2]);
+var z0=ZNEAR,z1=ZFAR;
+function faixa(a,b,za,zb,cor){poly([projX(a,za),projY(za),projX(b,za),projY(za),projX(b,zb),projY(zb),projX(a,zb),projY(zb)],cor);}
 var fase=app.G.scroll%1.6;
+/* listras no chão, para dar sensação de velocidade */
 for(i=0;i<30;i++){
 z=i*1.6-fase;
-var za=Math.max(z0,z),zb=Math.min(z1,z+0.7);
-if(zb>za){faixa(-0.52,-0.48,za,zb,'#ffffff');faixa(0.48,0.52,za,zb,'#ffffff');}
+var za=Math.max(z0,z),zb=Math.min(z1,z+0.8);
+if(zb>za)rect(-20,projY(zb),LW+40,projY(za)-projY(zb),c[1]);
 }
+faixa(-1.62,1.62,z0,z1,c[3]);
+faixa(-1.5,1.5,z0,z1,c[0]);
+for(i=0;i<30;i++){
+z=i*1.6-fase;
+var ia=Math.max(z0,z),ib=Math.min(z1,z+0.7);
+if(ib>ia){faixa(-0.52,-0.48,ia,ib,c[3]);faixa(0.48,0.52,ia,ib,c[3]);}
 }
-function drawHUDLiso(){
 fillRR(8,8,LW-16,34,10,'rgba(0,0,0,0.45)');
 txt(Math.floor(app.G.dist)+' m',LW/2,26,'bold 18px Arial','#ffffff','center');
 circle(LW-30,LH-30,20,'rgba(0,0,0,0.45)');rect(LW-37,LH-39,5,18,'#ffffff');rect(LW-28,LH-39,5,18,'#ffffff');
