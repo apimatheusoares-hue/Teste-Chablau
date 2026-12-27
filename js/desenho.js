@@ -651,6 +651,7 @@ z=i*1.6-fase;
 var ia=Math.max(z0,z),ib=Math.min(z1,z+0.7);
 if(ib>ia){faixa(-0.52,-0.48,ia,ib,c[3]);faixa(0.48,0.52,ia,ib,c[3]);}
 }
+}
 fillRR(8,8,LW-16,34,10,'rgba(0,0,0,0.45)');
 txt(Math.floor(app.G.dist)+' m',LW/2,26,'bold 18px Arial','#ffffff','center');
 circle(LW-30,LH-30,20,'rgba(0,0,0,0.45)');rect(LW-37,LH-39,5,18,'#ffffff');rect(LW-28,LH-39,5,18,'#ffffff');
